@@ -14,7 +14,7 @@ enum HwidPicker {
     static func makePicker() -> UIDocumentPickerViewController {
         var types: [UTType] = [.data]
         
-        return UIDocumentPickerViewController(forContentTypes: types, asCopy: true)
+        return UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
     }
 
     /// 从选择的 URL 读取并提取 HWID；成功则记住路径
