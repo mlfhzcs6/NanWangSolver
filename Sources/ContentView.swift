@@ -10,6 +10,7 @@ struct MainView: View {
     @State var busy = false
     @State var busyNw = false
     @State var busyBatch = false
+    @State var showPicker = false
 
     func appendLog(_ s: String) {
         logs += s + "\n"
@@ -33,7 +34,8 @@ struct MainView: View {
                             TextField("64 位十六进制 HWID", text: $hwid)
                                 .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                             HStack(spacing: 10) {
-                                Button("自动获取（剪贴板 HWID）") { autoHwid() }.buttonStyle(.bordered)
+                                Button("自动获取") { autoHwid() }.buttonStyle(.bordered)
+                                Button("选择 HWID 文件") { showPicker = true }.buttonStyle(.bordered)
                                 Button("粘贴") { hwid = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? hwid }
                                     .buttonStyle(.bordered)
                             }
@@ -107,31 +109,33 @@ struct MainView: View {
             }
         }
         .navigationViewStyle(.stack)
+        .sheet(isPresented: $showPicker) {
+            DocumentPicker { url in
+                if let h = HwidPicker.handlePicked(url: url) {
+                    hwid = h
+                    appendLog("[+] HWID 已从文件读取: \(h.prefix(16))...")
+                    appendLog("[*] 已记住该文件，以后点「自动获取」直接出")
+                    UserDefaults.standard.set(h, forKey: "last_hwid")
+                } else {
+                    appendLog("[!] 该文件里没找到 64 位 HWID")
+                }
+            }
+        }
     }
 
     func autoHwid() {
-        appendLog("[HWID] 扫描本机 Delta 数据…")
+        appendLog("[HWID] 获取中…")
         DispatchQueue.global().async(execute: DispatchWorkItem {
-            let found = HwidFinder.findHwid()
+            let found = HwidPicker.autoGet()
             DispatchQueue.main.async {
                 if let h = found {
                     hwid = h
                     appendLog("[+] HWID 获取成功: \(h.prefix(16))...")
                     UserDefaults.standard.set(h, forKey: "last_hwid")
                 } else {
-                    // 回退：剪贴板
-                    let t = UIPasteboard.general.string ?? ""
-                    if let r = t.range(of: "HWID[^0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", options: .regularExpression) {
-                        let hexes = String(t[r]).filter { $0.isHexDigit }
-                        hwid = String(hexes.suffix(64))
-                        appendLog("[+] HWID 已从剪贴板识别")
-                    } else if t.count == 64, t.allSatisfy({ $0.isHexDigit }) {
-                        hwid = t
-                        appendLog("[+] HWID 已从剪贴板读取")
-                    } else {
-                        appendLog("[!] 未找到 HWID")
-                        appendLog("[!] TrollStore 安装可直接扫描；普通侧载请复制 HWID 后再点")
-                    }
+                    appendLog("[!] 未找到 HWID")
+                    appendLog("[*] 首次使用：点「选择 HWID 文件」选 Delta 的 .license / delta_key / Crashes 的 txt")
+                    appendLog("[*] 选过一次后，以后点「自动获取」直接出")
                 }
             }
         })
