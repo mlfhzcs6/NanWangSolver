@@ -7,12 +7,18 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
-      - run: xcodebuild archive -project NanWangSolver.xcodeproj \
-             -scheme NanWangSolver -archivePath build/app.xcarchive \
-             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
-      - run: mkdir -p build/Payload && \
-             cp -r build/app.xcarchive/Products/Applications/NanWangSolver.app build/Payload/ && \
-             cd build && zip -r NanWangSolver-unsigned.ipa Payload
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -project NanWangSolver.xcodeproj \
+            -scheme NanWangSolver \
+            -archivePath build/app.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r "build/app.xcarchive/Products/Applications/NanWangSolver.app" build/Payload/
+          cd build && zip -qry NanWangSolver-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ipa
