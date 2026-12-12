@@ -34,22 +34,25 @@ public final class Solver {
 
     static func aesCtrHex(_ plain: String, _ key: String, _ iv: String) throws -> String {
         let k = Array(key.utf8), i = Array(iv.utf8), p = Array(plain.utf8)
-        var out = [UInt8](repeating: 0, count: p.count)
-        var outLen = 0
-        let status = k.withUnsafeBufferPointer { kb in
-            i.withUnsafeBufferPointer { ib in
-                p.withUnsafeBufferPointer { pb in
-                    out.withUnsafeMutableBufferPointer { ob in
-                        CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmCTR), 0,
-                                kb.baseAddress, k.count, ib.baseAddress,
-                                pb.baseAddress, p.count,
-                                ob.baseAddress, ob.count, &outLen)
-                    }
-                }
+        var cryptor: CCCryptorRef?
+        var created = CCCryptorCreateWithMode(
+            CCOperation(kCCEncrypt), CCMode(kCCModeCTR), CCAlgorithm(kCCAlgorithmAES),
+            CCPadding(ccNoPadding), i, k, k.count, nil, 0, 0, 0, &cryptor)
+        guard created == kCCSuccess, let ref = cryptor else { throw NSError(domain: "aes", code: Int(created)) }
+        defer { CCCryptorRelease(ref) }
+        var out = Data(count: p.count + 16)
+        var moved = 0
+        let upd = out.withUnsafeMutableBytes { ob in
+            p.withUnsafeBufferPointer { pb in
+                CCCryptorUpdate(ref, pb.baseAddress, p.count, ob.baseAddress, ob.count, &moved)
             }
         }
-        guard status == kCCSuccess else { throw NSError(domain: "aes", code: Int(status)) }
-        return hex(Data(out.prefix(outLen)))
+        guard upd == kCCSuccess else { throw NSError(domain: "aes", code: Int(upd)) }
+        var fin = 0
+        _ = out.withUnsafeMutableBytes { ob in
+            CCCryptorFinal(ref, ob.baseAddress + moved, ob.count - moved, &fin)
+        }
+        return hex(out.prefix(moved))
     }
 
     static func b64UrlDecode(_ s0: String) -> String {
