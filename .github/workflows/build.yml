@@ -1,0 +1,19 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd NanWangSolver && xcodegen generate
+      - run: cd NanWangSolver && xcodebuild archive -project NanWangSolver.xcodeproj \
+             -scheme NanWangSolver -archivePath build/app.xcarchive \
+             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
+      - run: cd NanWangSolver && mkdir -p build/Payload && \
+             cp -r build/app.xcarchive/Products/Applications/NanWangSolver.app build/Payload/ && \
+             cd build && zip -r NanWangSolver-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: NanWangSolver/build/NanWangSolver-unsigned.ipa
