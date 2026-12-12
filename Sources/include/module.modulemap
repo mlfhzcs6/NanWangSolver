@@ -1,4 +1,4 @@
-module CommonCryptoShim [system] {
+module CommonCryptoShim {
     header "shim.h"
     export *
 }

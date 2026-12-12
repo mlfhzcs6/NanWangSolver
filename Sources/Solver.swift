@@ -171,7 +171,7 @@ public final class Solver {
         return r
     }
 
-    static func doStepWithRetry(_ ticket: String, _ service: Int, _ log: SolverLog) -> StepResult? {
+    static func doStepWithRetry(_ ticket: String, _ service: Int, _ log: @escaping SolverLog) -> StepResult? {
         for attempt in 0..<3 {
             let r = stepHttp(ticket, service)
             if r.ok { return r }
@@ -203,7 +203,7 @@ public final class Solver {
         return j["data"] != nil && !(j["data"] is NSNull)
     }
 
-    static func pollForKey(_ ticket: String, _ log: SolverLog) -> String? {
+    static func pollForKey(_ ticket: String, _ log: @escaping SolverLog) -> String? {
         for _ in 0..<20 {
             if let k = checkKey(ticket), !k.isEmpty { log("    [+] 轮询到卡密"); return k }
             Thread.sleep(forTimeInterval: 0.4)
@@ -213,7 +213,7 @@ public final class Solver {
     }
 
     // MARK: chain
-    static func solveChain(_ ticket0: String, _ log: SolverLog) -> String? {
+    static func solveChain(_ ticket0: String, _ log: @escaping SolverLog) -> String? {
         var ticket = ticket0
         for round in 0..<3 {
             if let k = checkKey(ticket), !k.isEmpty { log("[+] 直接命中卡密"); return k }
@@ -245,7 +245,7 @@ public final class Solver {
     }
 
     // MARK: public entry points
-    public static func solveForHwid(_ hwid: String, _ log: SolverLog) -> String? {
+    public static func solveForHwid(_ hwid: String, _ log: @escaping SolverLog) -> String? {
         do {
             let identifier = identifierFor(hwid)
             log("HWID → \(String(identifier.prefix(16)))...")
@@ -268,13 +268,13 @@ public final class Solver {
         } catch { log("错误: \(error.localizedDescription)"); return nil }
     }
 
-    public static func solveFromLink(_ link: String, _ log: SolverLog) -> String? {
+    public static func solveFromLink(_ link: String, _ log: @escaping SolverLog) -> String? {
         guard let t = extractTicket(link), t.count >= 0x21 else { log("链接里没有有效的门票（d 参数）"); return nil }
         log("提取 ticket: \(String(t.prefix(24)))...")
         return solveChain(t, log)
     }
 
-    public static func solveNoHwid(_ link: String, _ log: SolverLog) -> String? {
+    public static func solveNoHwid(_ link: String, _ log: @escaping SolverLog) -> String? {
         let t0 = extractTicket(link.trimmingCharacters(in: .whitespaces))
         if let k = t0.flatMap(checkKey), !k.isEmpty { log("[+] 节点已发卡"); return k }
         log("[1/3] 发起授权请求（免 HWID）")
@@ -302,7 +302,7 @@ public final class Solver {
     public static func batchLog() -> SolverLog? { BATCH_LOG }
 
     @discardableResult
-    public static func solveBatch(_ links: [String], _ log: SolverLog, finish: (([String]) -> Void)? = nil) -> Int {
+    public static func solveBatch(_ links: [String], _ log: @escaping SolverLog, finish: (([String]) -> Void)? = nil) -> Int {
         BATCH_LOG = log; LAST_KEY = nil
         let n = links.count
         guard n > 0 else { return 0 }
