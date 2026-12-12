@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import CommonCrypto
+import CommonCryptoShim
 
 // MARK: - Log protocol
 public protocol SolverLog { func log(_ s: String) }

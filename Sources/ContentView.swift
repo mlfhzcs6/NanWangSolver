@@ -140,7 +140,7 @@ struct MainView: View {
         busy = true; setStatus("解密中…", .orange)
         appendLog("=== 开始解密 ===")
         appendLog("HWID 标识: \(String(Solver.identifierFor(h).prefix(16)))...")
-        DispatchQueue.global().async {
+        DispatchQueue.global().async(execute: DispatchWorkItem {
             let key = Solver.solveForHwid(h) { s in DispatchQueue.main.async { appendLog(s) } }
             DispatchQueue.main.async {
                 busy = false
@@ -158,7 +158,7 @@ struct MainView: View {
                     appendLog("[!] 解密失败")
                 }
             }
-        }
+        })
     }
 
     func doSolveNw() {
@@ -166,7 +166,7 @@ struct MainView: View {
         guard !l.isEmpty else { appendLog("[!] 请先粘贴授权链接（无需 HWID）"); return }
         busyNw = true; setStatus("免HWID 解密中…", .orange)
         appendLog("=== 开始免HWID 解密 ===")
-        DispatchQueue.global().async {
+        DispatchQueue.global().async(execute: DispatchWorkItem {
             let key = Solver.solveNoHwid(l) { s in DispatchQueue.main.async { appendLog(s) } }
             DispatchQueue.main.async {
                 busyNw = false
@@ -180,7 +180,7 @@ struct MainView: View {
                     appendLog("[!] 免HWID 解密失败")
                 }
             }
-        }
+        })
     }
 
     func startBatch() {
@@ -190,7 +190,7 @@ struct MainView: View {
         guard !links.isEmpty else { appendLog("[!] 剪贴板里没有以 http 开头的链接"); return }
         busyBatch = true
         appendLog("=== 批量解卡，共 \(links.count) 条 ===")
-        DispatchQueue.global().async {
+        DispatchQueue.global().async(execute: DispatchWorkItem {
             var keys: [String] = []
             _ = Solver.solveBatch(links, { s in DispatchQueue.main.async { appendLog(s) } }, finish: { out in keys = out })
             DispatchQueue.main.async {
@@ -202,17 +202,17 @@ struct MainView: View {
                     KeyStore.appendKeyLog(k)
                 }
             }
-        }
+        })
     }
 
     func renewIfNeeded() {
         guard let key = KeyStore.loadKey(), let h = UserDefaults.standard.string(forKey: "last_hwid") else { return }
         appendLog("[续期] 检测到临近过期，自动续期…")
-        DispatchQueue.global().async {
+        DispatchQueue.global().async(execute: DispatchWorkItem {
             let k = Solver.solveForHwid(h) { s in DispatchQueue.main.async { appendLog("[续期] " + s) } }
             DispatchQueue.main.async {
                 if let nk = k { KeyStore.saveKey(nk); UIPasteboard.general.string = nk; appendLog("[续期] 完成") }
             }
-        }
+        })
     }
 }
