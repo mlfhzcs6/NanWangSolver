@@ -2,9 +2,9 @@ import Foundation
 import CryptoKit
 import CommonCryptoShim
 
-// MARK: - Log protocol
-public protocol SolverLog { func log(_ s: String) }
-public struct NoLog: SolverLog { public func log(_ s: String) {} }
+// MARK: - Log typealias
+public typealias SolverLog = (String) -> Void
+public func NoLog(_ s: String) {}
 
 // MARK: - StepResult
 public struct StepResult {
@@ -179,7 +179,7 @@ public final class Solver {
                 let r2 = stepHttp(ticket, s)
                 if r2.ok { return r2 }
             }
-            log.log("[\(attempt)] step 失败，600ms 后重试…")
+            log("[\(attempt)] step 失败，600ms 后重试…")
             Thread.sleep(forTimeInterval: 0.6)
         }
         var r = StepResult(); r.error = "step-failed"
@@ -205,10 +205,10 @@ public final class Solver {
 
     static func pollForKey(_ ticket: String, _ log: SolverLog) -> String? {
         for _ in 0..<20 {
-            if let k = checkKey(ticket), !k.isEmpty { log.log("    [+] 轮询到卡密"); return k }
+            if let k = checkKey(ticket), !k.isEmpty { log("    [+] 轮询到卡密"); return k }
             Thread.sleep(forTimeInterval: 0.4)
         }
-        log.log("轮询超时")
+        log("轮询超时")
         return nil
     }
 
@@ -216,20 +216,20 @@ public final class Solver {
     static func solveChain(_ ticket0: String, _ log: SolverLog) -> String? {
         var ticket = ticket0
         for round in 0..<3 {
-            if let k = checkKey(ticket), !k.isEmpty { log.log("[+] 直接命中卡密"); return k }
-            log.log("[\(round)] 查询元数据...")
+            if let k = checkKey(ticket), !k.isEmpty { log("[+] 直接命中卡密"); return k }
+            log("[\(round)] 查询元数据...")
             let body = httpRaw("GET", "https://auth.platorelay.com/api/session/metadata?ticket=\(quote(ticket))", nil).body
-            guard let j = tryParse(body) else { log.log("metadata 非 JSON"); continue }
+            guard let j = tryParse(body) else { log("metadata 非 JSON"); continue }
             let errText = ((j["error"] as? String) ?? "") + " " + ((j["message"] as? String) ?? "")
-            if INVALID_MARKERS.contains(where: { errText.lowercased().contains($0) }) { log.log("链接无效或已过期"); return nil }
+            if INVALID_MARKERS.contains(where: { errText.lowercased().contains($0) }) { log("链接无效或已过期"); return nil }
             var service = 3
             if let d = j["data"] as? [String: Any] {
                 if let p = d["activeRevenueProfile"] as? [String: Any] { service = p["service"] as? Int ?? 3 }
                 else { service = d["service"] as? Int ?? 3 }
             }
-            log.log("[\(round)] 执行 step (service=\(service))...")
+            log("[\(round)] 执行 step (service=\(service))...")
             if let r = doStepWithRetry(ticket, service, log), r.ok, !r.key.isEmpty {
-                log.log("[+] 通过 step 获取卡密")
+                log("[+] 通过 step 获取卡密")
                 return r.key
             }
             if let k = pollForKey(ticket, log), !k.isEmpty { return k }
@@ -237,10 +237,10 @@ public final class Solver {
                   let url = d["url"] as? String, !url.isEmpty, url != "about:blank",
                   let cb = decodeCallbackUrl(url), cb.hasPrefix("http"),
                   let next = extractTicket(cb), next.count >= 0x21, next != ticket else { continue }
-            log.log("    → 跟随回调链接继续...")
+            log("    → 跟随回调链接继续...")
             ticket = next
         }
-        log.log("求解失败（多轮未生成卡密）")
+        log("求解失败（多轮未生成卡密）")
         return nil
     }
 
@@ -248,49 +248,49 @@ public final class Solver {
     public static func solveForHwid(_ hwid: String, _ log: SolverLog) -> String? {
         do {
             let identifier = identifierFor(hwid)
-            log.log("HWID → \(String(identifier.prefix(16)))...")
-            log.log("[1/3] 发起授权请求 (/public/start)")
+            log("HWID → \(String(identifier.prefix(16)))...")
+            log("[1/3] 发起授权请求 (/public/start)")
             let payload = "{\"service\":6,\"identifier\":\"\(identifier)\"}"
             let body = httpRaw("POST", "\(API_BASES[0])/public/start", payload).body
-            guard let j = tryParse(body) else { log.log("start 响应非 JSON"); return nil }
-            if let s = j["success"] as? Bool, !s { log.log("start 返回 success=false"); return nil }
-            guard let d = j["data"] as? [String: Any] else { log.log("start 响应无 data"); return nil }
+            guard let j = tryParse(body) else { log("start 响应非 JSON"); return nil }
+            if let s = j["success"] as? Bool, !s { log("start 返回 success=false"); return nil }
+            guard let d = j["data"] as? [String: Any] else { log("start 响应无 data"); return nil }
             var ticket = d["url"] as? String ?? ""
             if !ticket.isEmpty { ticket = extractTicket(ticket) ?? "" }
             if ticket.isEmpty { ticket = d["d"] as? String ?? "" }
-            guard ticket.count >= 0x21 else { log.log("start 响应无有效 d 参数"); return nil }
-            log.log("[2/3] 解链 \(String(ticket.prefix(24)))...")
-            guard let key = solveChain(ticket, log), !key.isEmpty else { log.log("求解链路未生成卡密"); return nil }
-            log.log("[3/3] 白名单校验")
-            guard whitelistValid(identifier, key) else { log.log("白名单校验失败"); return nil }
-            log.log("[+] 卡密有效")
+            guard ticket.count >= 0x21 else { log("start 响应无有效 d 参数"); return nil }
+            log("[2/3] 解链 \(String(ticket.prefix(24)))...")
+            guard let key = solveChain(ticket, log), !key.isEmpty else { log("求解链路未生成卡密"); return nil }
+            log("[3/3] 白名单校验")
+            guard whitelistValid(identifier, key) else { log("白名单校验失败"); return nil }
+            log("[+] 卡密有效")
             return key
-        } catch { log.log("错误: \(error.localizedDescription)"); return nil }
+        } catch { log("错误: \(error.localizedDescription)"); return nil }
     }
 
     public static func solveFromLink(_ link: String, _ log: SolverLog) -> String? {
-        guard let t = extractTicket(link), t.count >= 0x21 else { log.log("链接里没有有效的门票（d 参数）"); return nil }
-        log.log("提取 ticket: \(String(t.prefix(24)))...")
+        guard let t = extractTicket(link), t.count >= 0x21 else { log("链接里没有有效的门票（d 参数）"); return nil }
+        log("提取 ticket: \(String(t.prefix(24)))...")
         return solveChain(t, log)
     }
 
     public static func solveNoHwid(_ link: String, _ log: SolverLog) -> String? {
         let t0 = extractTicket(link.trimmingCharacters(in: .whitespaces))
-        if let k = t0.flatMap(checkKey), !k.isEmpty { log.log("[+] 节点已发卡"); return k }
-        log.log("[1/3] 发起授权请求（免 HWID）")
+        if let k = t0.flatMap(checkKey), !k.isEmpty { log("[+] 节点已发卡"); return k }
+        log("[1/3] 发起授权请求（免 HWID）")
         let payload = "{\"service\":6,\"identifier\":\"\(identifierNw())\"}"
         let body = httpNw("", "POST", "\(API_BASES[0])/public/start", payload).body
-        guard let j = tryParse(body) else { log.log("start 响应非 JSON"); return nil }
-        guard let d = j["data"] as? [String: Any] else { log.log("start 响应无 data（服务端限流或超时，稍后重试）"); return nil }
+        guard let j = tryParse(body) else { log("start 响应非 JSON"); return nil }
+        guard let d = j["data"] as? [String: Any] else { log("start 响应无 data（服务端限流或超时，稍后重试）"); return nil }
         var ticket = d["url"] as? String ?? ""
         if !ticket.isEmpty { ticket = extractTicket(ticket) ?? "" }
-        guard ticket.count >= 0x21 else { log.log("start 响应无有效 d 参数"); return nil }
-        log.log("[2/3] 解链（不抢着退出）")
+        guard ticket.count >= 0x21 else { log("start 响应无有效 d 参数"); return nil }
+        log("[2/3] 解链（不抢着退出）")
         guard let key = solveChain(ticket, log), !key.isEmpty else {
-            log.log("解链未生成卡密（连链超时或链接无效，稍后重试）"); return nil
+            log("解链未生成卡密（连链超时或链接无效，稍后重试）"); return nil
         }
-        log.log("[3/3] 无需 HWID，无需白名单校验")
-        log.log("[+] 卡密已就绪")
+        log("[3/3] 无需 HWID，无需白名单校验")
+        log("[+] 卡密已就绪")
         return key
     }
 
@@ -318,16 +318,16 @@ public final class Solver {
                     key = solveNoHwid(link, log)
                     if key != nil && !(key ?? "").isEmpty { break }
                     if attempt < 1 {
-                        log.log("  [重试] 第 \(i+1) 条")
+                        log("  [重试] 第 \(i+1) 条")
                         Thread.sleep(forTimeInterval: 3.0)
                     }
                 }
                 if let k = key, !k.isEmpty {
                     q.sync { outKeys.append(k) }
                     setLastKey(k)
-                    log.log("[+] 第 \(i+1) 条已出卡")
+                    log("[+] 第 \(i+1) 条已出卡")
                 } else {
-                    log.log("[!] 第 \(i+1) 条未出卡")
+                    log("[!] 第 \(i+1) 条未出卡")
                 }
                 g.leave()
             }
