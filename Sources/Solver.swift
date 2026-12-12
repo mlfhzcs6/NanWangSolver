@@ -33,25 +33,23 @@ public final class Solver {
     }
 
     static func aesCtrHex(_ plain: String, _ key: String, _ iv: String) throws -> String {
-        var out = Data(count: plain.utf8.count)
+        let k = Array(key.utf8), i = Array(iv.utf8), p = Array(plain.utf8)
+        var out = [UInt8](repeating: 0, count: p.count)
         var outLen = 0
-        let k = Array(key.utf8), i = Array(iv.utf8)
-        let status = out.withUnsafeMutableBytes { ob in
-            plain.withUnsafeBufferPointer { pb in
-                k.withUnsafeBufferPointer { kb in
-                    i.withUnsafeBufferPointer { ib in
+        let status = k.withUnsafeBufferPointer { kb in
+            i.withUnsafeBufferPointer { ib in
+                p.withUnsafeBufferPointer { pb in
+                    out.withUnsafeMutableBufferPointer { ob in
                         CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmCTR), 0,
-                                kb.baseAddress, k.count,
-                                ib.baseAddress,
-                                pb.baseAddress, plain.utf8.count,
+                                kb.baseAddress, k.count, ib.baseAddress,
+                                pb.baseAddress, p.count,
                                 ob.baseAddress, ob.count, &outLen)
                     }
                 }
             }
         }
         guard status == kCCSuccess else { throw NSError(domain: "aes", code: Int(status)) }
-        out.removeSubrange(outLen...)
-        return hex(out)
+        return hex(Data(out.prefix(outLen)))
     }
 
     static func b64UrlDecode(_ s0: String) -> String {

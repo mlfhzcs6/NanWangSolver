@@ -5,7 +5,7 @@ targets:
   NanWangSolver:
     type: application
     platform: iOS
-    deploymentTarget: "15.0"
+    deploymentTarget: "16.0"
     sources: [Sources]
     info:
       path: Resources/Info.plist

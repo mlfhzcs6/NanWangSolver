@@ -57,7 +57,7 @@ struct MainView: View {
                         doSolve()
                     } label: {
                         Text(busy ? "解密中…" : "开始解密")
-                            .frame(maxWidth: .infinity).padding(.vertical, 6).bold()
+                            .frame(maxWidth: .infinity).padding(.vertical, 6).font(.body.weight(.bold))
                     }
                     .buttonStyle(.borderedProminent).disabled(busy || link.isEmpty || hwid.isEmpty)
 
@@ -111,9 +111,17 @@ struct MainView: View {
 
     func autoHwid() {
         let t = UIPasteboard.general.string ?? ""
-        if let r = t.firstMatch(of: /HWID[^0-9a-fA-F]{0,20}([0-9a-fA-F]{64})/) {
-            hwid = String(r.1)
-            appendLog("[+] HWID 已从剪贴板识别")
+        if let r = t.range(of: "HWID[^0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", options: .regularExpression) {
+            let m = String(t[r])
+            let hexPart = m.compactMap({ $0.isHexDigit ? $0 : nil }).reduce(into: "") { acc, c in
+                // keep only hex chars after the HWID keyword
+                acc.append(c)
+            }
+            // extract last 64 hex digits from the match
+            let hexes = m.filter { $0.isHexDigit }
+            let tail = String(hexes.suffix(64))
+            if tail.count == 64 { hwid = tail; appendLog("[+] HWID 已从剪贴板识别") }
+            else { appendLog("[!] 剪贴板 HWID 格式异常") }
         } else if t.count == 64, t.allSatisfy({ $0.isHexDigit }) {
             hwid = t
             appendLog("[+] HWID 已从剪贴板读取")
@@ -143,7 +151,7 @@ struct MainView: View {
                     UIPasteboard.general.string = k
                     KeyStore.saveKey(k); KeyStore.appendKeyLog(k)
                     Solver.setLastKey(k)
-                    Solver.MINUTES > 0 ? RenewScheduler.setExpiry(minutes: Solver.MINUTES) : RenewScheduler.setExpiry(minutes: 24*60)
+                    if Solver.MINUTES > 0 { RenewScheduler.setExpiry(minutes: Solver.MINUTES) } else { RenewScheduler.setExpiry(minutes: 24 * 60) }
                     appendLog("[定时] 已安排到期自动续期（回到本 App 触发）")
                 } else {
                     setStatus("解密失败", .red)

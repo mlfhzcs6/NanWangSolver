@@ -6,7 +6,7 @@
     <key>CFBundleIdentifier</key><string>com.nanwang.keysolver</string>
     <key>CFBundleShortVersionString</key><string>1.2</string>
     <key>CFBundleVersion</key><string>2</string>
-    <key>MinimumOSVersion</key><string>15.0</string>
+    <key>MinimumOSVersion</key><string>16.0</string>
     <key>UIRequiresFullScreen</key><true/>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
