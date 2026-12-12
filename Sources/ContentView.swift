@@ -37,7 +37,7 @@ struct MainView: View {
                                 Button("粘贴") { hwid = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? hwid }
                                     .buttonStyle(.bordered)
                             }
-                            Text("iOS 沙盒无法直接读 Delta 缓存目录；把 HWID 复制一下再点自动获取。")
+                            Text("点「自动获取」扫描本机 Delta 数据（TrollStore 安装可全盘扫描）；找不到时回退剪贴板。")
                                 .font(.caption2).foregroundColor(.secondary)
                         }
                     }
@@ -110,24 +110,31 @@ struct MainView: View {
     }
 
     func autoHwid() {
-        let t = UIPasteboard.general.string ?? ""
-        if let r = t.range(of: "HWID[^0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", options: .regularExpression) {
-            let m = String(t[r])
-            let hexPart = m.compactMap({ $0.isHexDigit ? $0 : nil }).reduce(into: "") { acc, c in
-                // keep only hex chars after the HWID keyword
-                acc.append(c)
+        appendLog("[HWID] 扫描本机 Delta 数据…")
+        DispatchQueue.global().async(execute: DispatchWorkItem {
+            let found = HwidFinder.findHwid()
+            DispatchQueue.main.async {
+                if let h = found {
+                    hwid = h
+                    appendLog("[+] HWID 获取成功: \(h.prefix(16))...")
+                    UserDefaults.standard.set(h, forKey: "last_hwid")
+                } else {
+                    // 回退：剪贴板
+                    let t = UIPasteboard.general.string ?? ""
+                    if let r = t.range(of: "HWID[^0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", options: .regularExpression) {
+                        let hexes = String(t[r]).filter { $0.isHexDigit }
+                        hwid = String(hexes.suffix(64))
+                        appendLog("[+] HWID 已从剪贴板识别")
+                    } else if t.count == 64, t.allSatisfy({ $0.isHexDigit }) {
+                        hwid = t
+                        appendLog("[+] HWID 已从剪贴板读取")
+                    } else {
+                        appendLog("[!] 未找到 HWID")
+                        appendLog("[!] TrollStore 安装可直接扫描；普通侧载请复制 HWID 后再点")
+                    }
+                }
             }
-            // extract last 64 hex digits from the match
-            let hexes = m.filter { $0.isHexDigit }
-            let tail = String(hexes.suffix(64))
-            if tail.count == 64 { hwid = tail; appendLog("[+] HWID 已从剪贴板识别") }
-            else { appendLog("[!] 剪贴板 HWID 格式异常") }
-        } else if t.count == 64, t.allSatisfy({ $0.isHexDigit }) {
-            hwid = t
-            appendLog("[+] HWID 已从剪贴板读取")
-        } else {
-            appendLog("[!] 剪贴板里没有 64 位 HWID，请手动填入")
-        }
+        })
     }
 
     func setStatus(_ s: String, _ c: Color) { status = s; statusColor = c }
