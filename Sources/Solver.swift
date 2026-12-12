@@ -49,8 +49,10 @@ public final class Solver {
         }
         guard upd == kCCSuccess else { throw NSError(domain: "aes", code: Int(upd)) }
         var fin = 0
-        _ = out.withUnsafeMutableBytes { ob in
-            CCCryptorFinal(ref, ob.baseAddress + moved, ob.count - moved, &fin)
+        _ = out.withUnsafeMutableBytes { (ob: UnsafeMutableRawBufferPointer) in
+            if let base = ob.baseAddress {
+                CCCryptorFinal(ref, base + moved, ob.count - moved, &fin)
+            }
         }
         return hex(out.prefix(moved))
     }
