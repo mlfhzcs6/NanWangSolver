@@ -5,7 +5,7 @@ struct DocumentPicker: UIViewControllerRepresentable {
     var onPick: (URL) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let vc = UIDocumentPickerViewController(forContentTypes: [UTType.data ?? .data], asCopy: true)
+        let vc = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
         vc.delegate = context.coordinator
         return vc
     }

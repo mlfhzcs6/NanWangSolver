@@ -12,8 +12,8 @@ enum HwidPicker {
     }
 
     static func makePicker() -> UIDocumentPickerViewController {
-        var types: [UTType] = []
-        if let data = UTType.data { types.append(data) }        // 任意文件（.license 无扩展名）
+        var types: [UTType] = [.data]
+        
         return UIDocumentPickerViewController(forContentTypes: types, asCopy: true)
     }
 
